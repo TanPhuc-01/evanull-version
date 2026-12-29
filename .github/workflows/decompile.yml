@@ -1,0 +1,24 @@
+name: decompile
+on: workflow_dispatch
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: |
+          set -e
+          M=https://maven.fabricmc.net/net/fabricmc
+          latest() { curl -fsL $1/maven-metadata.xml | grep -oP '(?<=<release>)[^<]+'; }
+          Y=$(curl -fsL https://meta.fabricmc.net/v2/versions/yarn/1.21.11 | jq -r '.[0].version')
+          R=$(latest $M/tiny-remapper)
+          V=$(latest https://repo1.maven.org/maven2/org/vineflower/vineflower)
+          curl -fL -o yarn.jar "$M/yarn/$Y/yarn-$Y-mergedv2.jar"
+          curl -fL -o remap.jar "$M/tiny-remapper/$R/tiny-remapper-$R-fat.jar"
+          curl -fL -o vf.jar "https://repo1.maven.org/maven2/org/vineflower/vineflower/$V/vineflower-$V.jar"
+          unzip -p yarn.jar mappings/mappings.tiny > m.tiny
+          java -jar remap.jar yuko-code-only.jar named.jar m.tiny intermediary named
+          mkdir src && java -jar vf.jar named.jar src
+      - uses: actions/upload-artifact@v4
+        with: { name: source, path: src }
